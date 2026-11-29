@@ -38,7 +38,16 @@ sealed interface ContentNode {
     data class Image(
         val url: String,
         val caption: String?,
-    ) : ContentNode
+        val width: Int? = null,
+        val height: Int? = null,
+    ) : ContentNode {
+        val aspectRatio: Float?
+            get() = if (width != null && height != null && width > 0 && height > 0) {
+                width.toFloat() / height.toFloat()
+            } else {
+                null
+            }
+    }
 
     data class Video(
         val videoId: Long,

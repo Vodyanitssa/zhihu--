@@ -1,13 +1,10 @@
 package com.zhihuminus.core.content.renderer
 
-import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -38,6 +35,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
@@ -57,7 +55,29 @@ import com.zhihuminus.navigation.Video
 import com.zhihuminus.navigation.VideoKind
 
 private const val IMAGE_PLACEHOLDER_ASPECT_RATIO = 3f / 2f
+private const val IMAGE_ASPECT_RATIO_CACHE_CAPACITY = 512
 private val ImageRetryExtra = Extras.Key(0)
+
+/**
+ * 内存级图片宽高比缓存，供缺少 HTML 尺寸属性的图片在列表回收重建后直接按真实比例占位，
+ * 避免再次回退到默认 3:2 占位导致高度跳变。
+ */
+private object ImageAspectRatioCache {
+    private val cache = object : LinkedHashMap<String, Float>(IMAGE_ASPECT_RATIO_CACHE_CAPACITY, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Float>?): Boolean =
+            size > IMAGE_ASPECT_RATIO_CACHE_CAPACITY
+    }
+
+    @Synchronized
+    fun get(url: String): Float? = cache[url]
+
+    @Synchronized
+    fun put(url: String, aspectRatio: Float) {
+        if (aspectRatio.isFinite() && aspectRatio > 0f) {
+            cache[url] = aspectRatio
+        }
+    }
+}
 
 @Composable
 private fun Modifier.shimmer(enabled: Boolean): Modifier {
@@ -101,6 +121,9 @@ internal fun Image(
     var retryKey by remember(node.url) { mutableStateOf(0) }
     val isError = imageState is AsyncImagePainter.State.Error
     val isSuccess = imageState is AsyncImagePainter.State.Success
+    val placeholderAspectRatio = remember(node.url, node.aspectRatio) {
+        node.aspectRatio ?: ImageAspectRatioCache.get(node.url) ?: IMAGE_PLACEHOLDER_ASPECT_RATIO
+    }
     val imageRequest = remember(node.url, retryKey) {
         ImageRequest
             .Builder(context)
@@ -118,12 +141,7 @@ internal fun Image(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .animateContentSize(
-                    animationSpec = spring(
-                        dampingRatio = Spring.DampingRatioNoBouncy,
-                        stiffness = Spring.StiffnessMediumLow,
-                    ),
-                ).then(if (isSuccess) Modifier else Modifier.aspectRatio(IMAGE_PLACEHOLDER_ASPECT_RATIO))
+                .then(if (isSuccess) Modifier else Modifier.aspectRatio(placeholderAspectRatio))
                 .clip(RoundedCornerShape(8.dp))
                 .background(if (isSuccess) Color.Transparent else MaterialTheme.colorScheme.surfaceVariant)
                 .shimmer(enabled = imageState is AsyncImagePainter.State.Loading)
@@ -148,12 +166,23 @@ internal fun Image(
                 colorFilter = colorFilter,
                 onState = { state ->
                     imageState = state
-                    if (state is AsyncImagePainter.State.Error) {
-                        loadError = reportFailure(
-                            tag = "ComposeRenderer",
-                            logAction = "load article image",
-                            error = state.result.throwable,
-                        )
+                    when (state) {
+                        is AsyncImagePainter.State.Success -> {
+                            val size = state.painter.intrinsicSize
+                            if (size.isSpecified && size.width > 0f && size.height > 0f) {
+                                ImageAspectRatioCache.put(node.url, size.width / size.height)
+                            }
+                        }
+
+                        is AsyncImagePainter.State.Error -> {
+                            loadError = reportFailure(
+                                tag = "ComposeRenderer",
+                                logAction = "load article image",
+                                error = state.result.throwable,
+                            )
+                        }
+
+                        else -> Unit
                     }
                 },
             )

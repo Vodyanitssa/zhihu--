@@ -1,6 +1,5 @@
 package com.zhihuminus.ui.components
 
-import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -39,6 +38,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.takeOrElse
+import androidx.compose.ui.util.lerp
 
 private const val CONTENT_SLOT = 0
 private const val EXPAND_DURATION = 320
@@ -58,9 +58,10 @@ private val SCRIM_HEIGHT: Dp = 48.dp
  *
  * 组件不内置水平内边距，由调用方通过 [modifier] 决定。
  *
- * 布局结构：内容容器（[SubcomposeLayout] + [animateContentSize]）只负责可见高度，渐变遮罩
+ * 布局结构：内容容器（[SubcomposeLayout] + 由 [isExpanded] 驱动的 `expandProgress`）只负责可见高度，渐变遮罩
  * 贴在容器底部，展开按钮作为 [Column] 的普通子项排在容器下方。这样容器高度动画的每一帧
- * 都会带动遮罩和按钮一起移动，收起/展开时按钮与内容同步过渡，而不是瞬移到目标位置。
+ * 都会带动遮罩和按钮一起移动，收起/展开时按钮与内容同步过渡，而不是瞬移到目标位置；
+ * 同时避免在内部图片加载或列表条目首次测量时误触发高度收缩动画。
  *
  * 内容只测量一次：同一个 [Measurable] 不允许在一次测量中被测量多次（普通 `LayoutNode`
  * 的 `canMultiMeasure` 为 false），否则会抛
@@ -100,6 +101,20 @@ fun ExpandableContent(
     LaunchedEffect(expandable) {
         scrimAlpha.snapTo(if (expandable && !isExpanded) 1f else 0f)
     }
+    val expandProgress = remember { Animatable(if (isExpanded) 1f else 0f) }
+    var hasInitializedExpand by remember { mutableStateOf(false) }
+    LaunchedEffect(isExpanded) {
+        val target = if (isExpanded) 1f else 0f
+        if (!hasInitializedExpand) {
+            hasInitializedExpand = true
+            expandProgress.snapTo(target)
+        } else {
+            expandProgress.animateTo(
+                targetValue = target,
+                animationSpec = tween(durationMillis = EXPAND_DURATION, easing = FastOutSlowInEasing),
+            )
+        }
+    }
     val scrimBrush = remember(scrimColor) {
         Brush.verticalGradient(
             colorStops =
@@ -116,10 +131,7 @@ fun ExpandableContent(
             SubcomposeLayout(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clipToBounds()
-                    .animateContentSize(
-                        animationSpec = tween(durationMillis = EXPAND_DURATION, easing = FastOutSlowInEasing),
-                    ),
+                    .clipToBounds(),
             ) { constraints ->
                 val width = if (constraints.hasBoundedWidth) constraints.maxWidth else constraints.minWidth
                 val contentMeasurable = subcompose(CONTENT_SLOT, content).first()
@@ -133,7 +145,11 @@ fun ExpandableContent(
                 )
                 val isExpandable = naturalPlaceable.height.toFloat() > collapsedMaxHeightPx * (1f + COLLAPSE_BUFFER_RATIO)
                 expandable = isExpandable
-                val visibleHeight = if (isExpandable && !isExpanded) collapsedMaxHeightPx else naturalPlaceable.height
+                val visibleHeight = if (isExpandable) {
+                    lerp(collapsedMaxHeightPx, naturalPlaceable.height, expandProgress.value)
+                } else {
+                    naturalPlaceable.height
+                }
                 layout(width, visibleHeight) {
                     naturalPlaceable.placeRelative(0, 0)
                 }

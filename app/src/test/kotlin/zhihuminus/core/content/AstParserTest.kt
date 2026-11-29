@@ -340,4 +340,61 @@ class AstParserTest {
         assertTrue(!htmlWithoutHeader.contains("<thead>"))
         assertTrue(htmlWithoutHeader.contains("<tbody><tr><td>A</td><td>B</td></tr></tbody>"))
     }
+
+    @Test
+    fun testParseCommentImageDimensions() {
+        val html =
+            """<a class="comment_img" href="https://pic1.zhimg.com/v2-abc.jpg" data-width="3042" data-height="2048">[图片]</a>"""
+        val nodes = AstParser.parseContent(html)
+
+        val image = assertIs<ContentNode.Image>(nodes.single())
+        assertEquals(3042, image.width)
+        assertEquals(2048, image.height)
+        assertEquals(3042f / 2048f, image.aspectRatio)
+    }
+
+    @Test
+    fun testParseCommentStickerZeroDimensionsBecomeNull() {
+        val html =
+            """<a class="comment_sticker" href="https://pic1.zhimg.com/v2-sticker.gif" data-width="0" data-height="0">[贴纸]</a>"""
+        val nodes = AstParser.parseContent(html)
+
+        val image = assertIs<ContentNode.Image>(nodes.single())
+        assertEquals(null, image.width)
+        assertEquals(null, image.height)
+        assertEquals(null, image.aspectRatio)
+    }
+
+    @Test
+    fun testParseArticleImageRawAndFallbackDimensions() {
+        val rawHtml =
+            """<figure><img src="https://picx.zhimg.com/v2-a.jpg" data-rawwidth="1616" data-rawheight="2048" width="808" height="1024"/></figure>"""
+        val rawImage = assertIs<ContentNode.Image>(AstParser.parseContent(rawHtml).single())
+        assertEquals(1616, rawImage.width)
+        assertEquals(2048, rawImage.height)
+
+        val fallbackHtml =
+            """<figure><img src="https://picx.zhimg.com/v2-b.jpg" width="1200" height="800"/></figure>"""
+        val fallbackImage = assertIs<ContentNode.Image>(AstParser.parseContent(fallbackHtml).single())
+        assertEquals(1200, fallbackImage.width)
+        assertEquals(800, fallbackImage.height)
+        assertEquals(1.5f, fallbackImage.aspectRatio)
+    }
+
+    @Test
+    fun testParseImagePartialOrInvalidDimensionsBecomeNull() {
+        val partialHtml =
+            """<a class="comment_img" href="https://pic1.zhimg.com/v2-partial.jpg" data-width="1080">[图片]</a>"""
+        val partialImage = assertIs<ContentNode.Image>(AstParser.parseContent(partialHtml).single())
+        assertEquals(null, partialImage.width)
+        assertEquals(null, partialImage.height)
+        assertEquals(null, partialImage.aspectRatio)
+
+        val invalidHtml =
+            """<a class="comment_img" href="https://pic1.zhimg.com/v2-invalid.jpg" data-width="abc" data-height="-10">[图片]</a>"""
+        val invalidImage = assertIs<ContentNode.Image>(AstParser.parseContent(invalidHtml).single())
+        assertEquals(null, invalidImage.width)
+        assertEquals(null, invalidImage.height)
+        assertEquals(null, invalidImage.aspectRatio)
+    }
 }

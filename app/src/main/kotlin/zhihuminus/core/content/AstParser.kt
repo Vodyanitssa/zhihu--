@@ -330,6 +330,13 @@ object AstParser {
             element.attr("src").takeIf { it.isNotBlank() },
             element.attr("href").takeIf { it.isNotBlank() },
         )
+        val rawWidth = parsePositiveDimension(element, "data-rawwidth", "data-width", "width")
+        val rawHeight = parsePositiveDimension(element, "data-rawheight", "data-height", "height")
+        val (width, height) = if (rawWidth != null && rawHeight != null) {
+            rawWidth to rawHeight
+        } else {
+            null to null
+        }
         return ContentNode.Image(
             url = (candidates.firstOrNull { it.isGifUrl() } ?: candidates.firstOrNull()) ?: return null,
             caption = element
@@ -337,8 +344,19 @@ object AstParser {
                 .firstOrNull { it.tagName() == "figcaption" }
                 ?.text()
                 ?.ifBlank { null },
+            width = width,
+            height = height,
         )
     }
+
+    private fun parsePositiveDimension(element: Element, vararg attrs: String): Int? = attrs
+        .firstNotNullOfOrNull { attr ->
+            element
+                .attr(attr)
+                .trim()
+                .toIntOrNull()
+                ?.takeIf { it > 0 }
+        }
 
     private fun parseVideo(element: Element): ContentNode.Video? {
         val href = element.attr("href")
