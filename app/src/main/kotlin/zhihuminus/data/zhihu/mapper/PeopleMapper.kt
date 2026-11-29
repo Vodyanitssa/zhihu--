@@ -71,7 +71,6 @@ object PeopleMapper {
             urlToken = raw.urlToken ?: "",
             name = raw.name,
             avatarUrl = raw.avatarUrl,
-            headline = raw.headline,
             officialBadge = raw.badgeV2?.toOfficialBadge(),
             officialBadgeDetails = raw.badgeV2?.toOfficialBadgeDetails().orEmpty(),
             githubSocial = social,

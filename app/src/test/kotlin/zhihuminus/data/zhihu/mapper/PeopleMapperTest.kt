@@ -76,7 +76,6 @@ class PeopleMapperTest {
             urlToken = "token_102",
             name = "赵六",
             avatarUrl = "https://example.com/zhao.jpg",
-            headline = "设计总监",
             followerCount = 200,
             followingCount = 50,
             answerCount = 8,
@@ -96,7 +95,6 @@ class PeopleMapperTest {
         val profile = PeopleMapper.toProfile(raw, null)
         assertEquals("user_102", profile.id)
         assertEquals("赵六", profile.name)
-        assertEquals("设计总监", profile.headline)
         assertEquals(200, profile.followerCount)
         assertEquals(999, profile.voteupCount)
         assertEquals("IP 属地广东", profile.ipInfo)

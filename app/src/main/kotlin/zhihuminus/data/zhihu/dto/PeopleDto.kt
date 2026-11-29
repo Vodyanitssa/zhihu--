@@ -73,7 +73,6 @@ data class MemberProfileDto(
     val urlToken: String? = null,
     val name: String = "",
     val avatarUrl: String = "",
-    val headline: String = "",
     val badgeV2: MemberBadgeV2Dto? = null,
     val followerCount: Int = 0,
     val followingCount: Int = 0,

@@ -30,7 +30,6 @@ class PeopleViewModelTest {
             urlToken = userTokenOrId,
             name = "Test User",
             avatarUrl = "",
-            headline = "",
             followerCount = 10,
             followingCount = 5,
             answerCount = 2,

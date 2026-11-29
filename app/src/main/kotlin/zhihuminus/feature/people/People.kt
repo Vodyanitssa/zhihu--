@@ -14,7 +14,6 @@ data class PeopleProfile(
     val urlToken: String = "",
     val name: String = "",
     val avatarUrl: String = "",
-    val headline: String = "",
     val officialBadge: OfficialBadge? = null,
     val officialBadgeDetails: List<OfficialBadge> = emptyList(),
     val githubSocial: GithubSocialUiState? = null,

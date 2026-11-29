@@ -40,19 +40,8 @@ fun PeopleUserInfoHeader(
     onExternalUrlClick: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val headlineNodes = remember(profile.headline) {
-        if (profile.headline.isBlank()) {
-            emptyList()
-        } else {
-            AstParser.parseInline(profile.headline.trim())
-        }
-    }
-
-    val descriptionNodes = remember(profile.description, profile.headline) {
-        if (profile.description.isBlank()) return@remember emptyList()
-        val plainDesc = Jsoup.parse(profile.description).text().trim()
-        val plainHeadline = Jsoup.parse(profile.headline).text().trim()
-        if (plainDesc.isBlank() || plainDesc == profile.headline.trim() || plainDesc == plainHeadline) {
+    val descriptionNodes = remember(profile.description) {
+        if (profile.description.isBlank() || Jsoup.parse(profile.description).text().isBlank()) {
             emptyList()
         } else {
             AstParser.parseInline(profile.description.trim())
@@ -134,25 +123,13 @@ fun PeopleUserInfoHeader(
             }
         },
         introduction = {
-            if (headlineNodes.isNotEmpty()) {
-                InlineNodes(
-                    nodes = headlineNodes,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 3,
-                    overflow = TextOverflow.Ellipsis,
-                    applyTypographyConfig = false,
-                )
-            }
-
             if (descriptionNodes.isNotEmpty()) {
                 InlineNodes(
                     nodes = descriptionNodes,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.outline,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 6,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(top = 4.dp),
                     applyTypographyConfig = false,
                 )
             }

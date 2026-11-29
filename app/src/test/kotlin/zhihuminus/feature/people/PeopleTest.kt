@@ -40,7 +40,6 @@ class PeopleTest {
             urlToken = userTokenOrId,
             name = "Test User",
             avatarUrl = "https://picx.zhimg.com/test_xl.jpg",
-            headline = "Android Developer",
             followerCount = 100,
             followingCount = 50,
             answerCount = 20,
@@ -732,7 +731,6 @@ class PeopleTest {
             {
                 "id": "member-456",
                 "name": "多才多艺的大V",
-                "headline": "一句话签名",
                 "description": "这是详细的个人简介\n第二行介绍",
                 "ip_info": "IP 属地北京",
                 "voteup_count": 88888,
@@ -746,7 +744,6 @@ class PeopleTest {
         val dto = ZhihuJson.decodeFromString<MemberProfileDto>(json)
         assertEquals("member-456", dto.id)
         assertEquals("多才多艺的大V", dto.name)
-        assertEquals("一句话签名", dto.headline)
         assertEquals("这是详细的个人简介\n第二行介绍", dto.description)
         assertEquals("IP 属地北京", dto.ipInfo)
         assertEquals(88888, dto.voteupCount)
@@ -759,7 +756,6 @@ class PeopleTest {
         val profile = PeopleProfile(
             id = dto.id,
             name = dto.name,
-            headline = dto.headline,
             description = dto.description,
             ipInfo = dto.ipInfo,
             voteupCount = dto.voteupCount,
